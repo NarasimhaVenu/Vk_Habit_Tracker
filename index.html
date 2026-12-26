@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snow Dojo habit tracker</title>
+<meta name="claude:search" content="A habit tracker with a Japanese samurai winter theme. Tick daily habits by stamping red seals, keep a note for each day, rename or add habits, and browse a calendar from December 2026 to March 2027 as snow fills each day.">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dfe7ee;--card:#f8fafc;--ink:#172238;--mute:#566580;--line:#b9c6d6;--red:#b5322b;--sky1:#9fb4cc;--sky2:#dfe7ee;--far:#7f95b2;--near:#f8fafc;--snow:#b7cbe0;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1a2e;--card:#18263f;--ink:#edf2f8;--mute:#9fb0c9;--line:#34476a;--red:#d8473c;--sky1:#07101f;--sky2:#243a5e;--far:#3a5278;--near:#0f1a2e;--snow:#48638c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0f1a2e;--card:#18263f;--ink:#edf2f8;--mute:#9fb0c9;--line:#34476a;--red:#d8473c;--sky1:#07101f;--sky2:#243a5e;--far:#3a5278;--near:#0f1a2e;--snow:#48638c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Shippori Mincho",serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+header{position:relative;height:240px;background:linear-gradient(var(--sky1),var(--sky2))}
+header svg{position:absolute;inset:0;width:100%;height:100%}
+.title{position:relative;max-width:760px;margin:auto;padding:22px 16px}
+h1{margin:0;font-size:2.4rem;font-weight:800;line-height:1.1}
+main{max-width:760px;margin:auto;padding:0 16px 48px}
+section{margin-top:28px}
+h2{font-size:1.3rem;margin:0 0 10px;border-bottom:2px solid var(--ink)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:3px;min-height:40px;padding:4px 12px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.habit{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.seal{width:54px;height:54px;flex:none;font-size:1.6rem;font-weight:800;border:2px dashed var(--line);color:var(--mute);padding:0}
+.seal[aria-pressed=true]{background:var(--red);border:3px double #fff;color:#fff;transform:rotate(-6deg);animation:stamp .25s}
+@keyframes stamp{from{transform:scale(1.6) rotate(-6deg);opacity:.3}}
+input,textarea{background:transparent;border:0;border-bottom:1px solid transparent;min-width:0;width:100%}
+input:hover,input:focus{border-color:var(--line)}
+textarea{background:var(--card);border:1px solid var(--line);padding:10px;min-height:80px;margin-top:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.day{aspect-ratio:1;padding:0;min-width:0}
+.habit{cursor:pointer;padding:10px 6px}
+.habit.done{background:var(--card);box-shadow:inset 5px 0 var(--red)}
+.habit.done input{text-decoration:line-through;color:var(--mute)}
+.habit input[readonly]{pointer-events:none;border:0}
+.tag{color:var(--red);font-weight:800;white-space:nowrap}
+#save{margin-top:12px;background:var(--red);border-color:var(--red);color:#fff;font-weight:800}
+.day.sel{border:3px solid var(--red)}
+#status{color:var(--mute);font-size:.9rem}
+@media(prefers-reduced-motion:reduce){.seal{animation:none!important}canvas{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<header>
+<svg viewBox="0 0 760 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<circle cx="560" cy="80" r="46" fill="var(--red)"/>
+<path d="M0 210 190 90 300 165 450 70 640 200 760 130V240H0Z" fill="var(--far)"/>
+<path d="M145 118 190 90 232 119 205 112 188 126 172 110ZM407 97 450 70 494 100 468 94 450 110 433 93Z" fill="#f8fafc"/>
+<path d="M0 215Q180 175 380 215T760 205V240H0Z" fill="var(--near)"/>
+<g fill="#0b1120" stroke="#0b1120" stroke-linecap="round">
+<path d="M630 152q16-20 32 0l-16-5ZM646 150a8 8 0 1 0 .1 0M635 167h22l8 24 9 24h-19l-9-20-10 20h-20l11-26Z" stroke-width="2"/>
+<path d="M620 196 696 160" stroke-width="4" fill="none"/></g>
+</svg>
+<div class="title"><h1>Snow Dojo</h1><div id="streak"></div></div>
+</header>
+<main>
+<section>
+<div class="bar"><button id="prev" aria-label="Previous day">‹</button><strong id="date"></strong><button id="next" aria-label="Next day">›</button></div>
+<div id="status" role="status">Opening your scroll…</div>
+<div id="habits"></div>
+<button id="add" style="margin-top:12px">Add habit</button>
+<textarea id="note" aria-label="Notes for this day" placeholder="Notes for this day"></textarea>
+<button id="save" disabled>Save progress</button>
+</section>
+<section><h2>The winter path</h2><div class="tabs" id="tabs"></div><div class="grid" id="cal"></div></section>
+<section><h2>Habit scores</h2><div id="scores"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const START=new Date(2026,11,25),END=new Date(2027,2,31);
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const now=new Date();now.setHours(0,0,0,0);
+let sel=new Date(Math.min(END,Math.max(START,now))),month=sel.getMonth();
+let S={habits:[['Sleep (7-8 hrs)','眠'],['Oat Meal','食'],['Water(3L)','水'],['Workout','鍛'],['Protein Shake','飲']].map((h,i)=>({id:'h'+i,name:h[0],k:h[1]})),days:{}};
+let ready=false,ref=null,dirty=false,saving=false,timer;
+
+const day=d=>S.days[key(d)]||{t:[],n:''};
+const edit=()=>S.days[key(sel)]||(S.days[key(sel)]={t:[],n:''});
+const frac=d=>S.habits.length?S.habits.filter(h=>day(d).t.includes(h.id)).length/S.habits.length:0;
+function el(tag,props){return Object.assign(document.createElement(tag),props)}
+
+function save(){dirty=true;clearTimeout(timer);timer=setTimeout(flush,500)}
+async function flush(){
+  if(saving||!dirty)return;saving=true;dirty=false;
+  const copy=JSON.parse(JSON.stringify(S));
+  try{
+    if(ref)await ref.set(copy);else localStorage.setItem('snowdojo',JSON.stringify(copy));
+    $('status').textContent=(ref?'Saved':'Saved in this browser')+' at '+new Date().toLocaleTimeString();
+  }catch(e){$('status').textContent='Could not save. Your next change will try again.';saving=false;dirty=true;return}
+  saving=false;if(dirty)flush();
+}
+
+function summary(){
+  let d=new Date(Math.min(END,now)),n=0;
+  if(frac(d)<1)d.setDate(d.getDate()-1);
+  while(d>=START&&frac(d)===1){n++;d.setDate(d.getDate()-1)}
+  $('streak').textContent='Streak of full days: '+n;
+  calendar();
+}
+function calendar(){
+  const y=month===11?2026:2027;
+  $('tabs').replaceChildren(...[[11,'Dec 2026'],[0,'Jan 2027'],[1,'Feb 2027'],[2,'Mar 2027']].map(([m,l])=>{
+    const b=el('button',{textContent:l,onclick:()=>{month=m;calendar()}});b.setAttribute('aria-pressed',m===month);return b}));
+  const cells=['Su','Mo','Tu','We','Th','Fr','Sa'].map(t=>el('div',{textContent:t}));
+  for(let i=new Date(y,month,1).getDay();i>0;i--)cells.push(el('div'));
+  for(let i=1;i<=new Date(y,month+1,0).getDate();i++){
+    const d=new Date(y,month,i),p=Math.round(frac(d)*100);
+    const b=el('button',{className:'day'+(key(d)===key(sel)?' sel':''),textContent:i,disabled:!ready||d<START,onclick:()=>{sel=d;render()}});
+    b.style.background=`linear-gradient(to top,var(--snow) ${p}%,var(--card) ${p}%)`;
+    b.setAttribute('aria-label',d.toDateString()+', '+p+'% done');
+    cells.push(b);
+  }
+  $('cal').replaceChildren(...cells);
+  const past=[],last=new Date(Math.min(END,now));
+  for(let d=new Date(y,month,1);d.getMonth()===month;d.setDate(d.getDate()+1))if(d>=START&&d<=last)past.push(key(d));
+  $('scores').replaceChildren(...S.habits.map(h=>{
+    const has=d=>day(d).t.includes(h.id);
+    let d=new Date(last),n=0;
+    if(!has(d))d.setDate(d.getDate()-1);
+    while(d>=START&&has(d)){n++;d.setDate(d.getDate()-1)}
+    const done=past.filter(k=>S.days[k]&&S.days[k].t.includes(h.id)).length;
+    const row=el('div'),top=el('div',{className:'bar'}),m=el('progress',{max:past.length||1,value:done});
+    top.append(el('span',{textContent:h.name}),el('span',{textContent:(past.length?done+' of '+past.length+' days':'Not started')+' · streak '+n}));
+    m.setAttribute('aria-label',h.name+' monthly score');
+    m.style.cssText='width:100%;accent-color:var(--red)';
+    row.append(top,m);return row;
+  }));
+}
+function render(){
+  $('date').textContent=sel.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  $('prev').disabled=!ready||sel<=START;$('next').disabled=!ready||sel>=END;
+  $('save').disabled=$('add').disabled=$('note').disabled=!ready;
+  $('note').value=day(sel).n;
+  $('habits').replaceChildren(...S.habits.map(h=>{
+    const row=el('div',{className:'habit'});
+    const seal=el('button',{className:'seal',textContent:h.k,disabled:!ready});
+    seal.setAttribute('aria-pressed',day(sel).t.includes(h.id));
+    seal.setAttribute('aria-label','Done: '+h.name);
+    const done=day(sel).t.includes(h.id);
+    if(done)row.classList.add('done');
+    row.onclick=()=>{if(!ready||!name.readOnly)return;const t=edit().t,i=t.indexOf(h.id);i<0?t.push(h.id):t.splice(i,1);save();render()};
+    const name=el('input',{value:h.name,readOnly:true,oninput:()=>{h.name=name.value;save()},onkeydown:e=>{if(e.key==='Enter')render()}});
+    name.setAttribute('aria-label','Habit name');
+    const tag=el('span',{className:'tag',textContent:done?'✓ Done':''});
+    const ren=el('button',{textContent:'Edit',disabled:!ready,onclick:e=>{
+      e.stopPropagation();
+      if(!name.readOnly){render();return}
+      name.readOnly=false;ren.textContent='OK';name.select()}});
+    let armed=false;
+    const del=el('button',{textContent:'✕',disabled:!ready,onclick:e=>{
+      e.stopPropagation();
+      if(!armed){armed=true;del.textContent='Remove?';return}
+      S.habits=S.habits.filter(x=>x!==h);save();render()}});
+    del.setAttribute('aria-label','Remove '+h.name);
+    row.append(seal,name,tag,ren,del);return row;
+  }));
+  summary();
+}
+function go(n){sel=new Date(sel.getFullYear(),sel.getMonth(),sel.getDate()+n);month=sel.getMonth();render()}
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('add').onclick=()=>{S.habits.push({id:'h'+Date.now(),name:'New habit',k:'道'});save();render();const e=$('habits').lastChild.querySelector('button:not(.seal)');e.click()};
+$('save').onclick=()=>{if(ready){save();clearTimeout(timer);$('status').textContent='Saving…';flush()}};
+$('note').oninput=()=>{edit().n=$('note').value;save()};
+
+function open(data,msg){
+  if(data&&Array.isArray(data.habits))S=JSON.parse(JSON.stringify(data));
+  S.days=S.days||{};ready=true;$('status').textContent=msg||'';render();
+}
+function local(){let d=null;try{d=JSON.parse(localStorage.getItem('snowdojo'))}catch(e){}open(d,'Changes are saved in this browser only.')}
+render();
+(async()=>{
+  const db=window.claude&&await claude.use('db'),user=db&&await claude.use('user'),id=user&&await user.id();
+  if(!id)return local();
+  ref=db.doc('data/users/'+id+'/tracker');
+  const slow=setTimeout(()=>$('status').textContent='Still loading your saved progress. Check your connection.',10000);
+  ref.onSnapshot(s=>{
+    if(!s.exists&&s.metadata&&s.metadata.fromCache)return;
+    clearTimeout(slow);
+    if(ready&&(dirty||saving||/INPUT|TEXTAREA/.test(document.activeElement.tagName)))return;
+    open(s.exists?s.data():null);
+  },()=>{clearTimeout(slow);$('status').textContent='Could not load your progress. Reopen the page to try again.'});
+})();
+
+const c=$('c'),x=c.getContext('2d');
+const flakes=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*2}));
+(function snow(t){
+  c.width=innerWidth;c.height=innerHeight;x.fillStyle='rgba(255,255,255,.75)';
+  for(const f of flakes){f.y=(f.y+f.r*.0004)%1;x.beginPath();x.arc(f.x*c.width+Math.sin((t||0)/1500+f.r*9)*12,f.y*c.height,f.r,0,7);x.fill()}
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)requestAnimationFrame(snow);
+})();
+</script>
+</body>
+</html>
